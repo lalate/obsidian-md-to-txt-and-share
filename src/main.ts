@@ -1,99 +1,112 @@
-import {App, Editor, MarkdownView, Modal, Notice, Plugin} from 'obsidian';
-import {DEFAULT_SETTINGS, MyPluginSettings, SampleSettingTab} from "./settings";
+import {MarkdownView, Notice, Plugin, addIcon, normalizePath} from 'obsidian';
 
-// Remember to rename these classes and interfaces!
+const EXPORT_ICON_ID = 'export-md-as-txt';
+const EXPORT_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M22 18h40l16 16v48H22z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M62 18v16h16" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M34 66h32M50 34v28m0 0l-10-10m10 10l10-10" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+type ShareCapableNavigator = Navigator & {
+	canShare?: (data: ShareData) => boolean;
+};
 
 export default class MyPlugin extends Plugin {
-	settings: MyPluginSettings;
-
 	async onload() {
-		await this.loadSettings();
+		addIcon(EXPORT_ICON_ID, EXPORT_ICON_SVG);
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (evt: MouseEvent) => {
-			// Called when the user clicks the icon.
-			new Notice('This is a notice!');
+		this.addRibbonIcon(EXPORT_ICON_ID, 'Save active note as TXT and share', () => {
+			void this.exportAndShareActiveNote();
 		});
 
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
-
-		// This adds a simple command that can be triggered anywhere
 		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
-			callback: () => {
-				new SampleModal(this.app).open();
-			}
-		});
-		// This adds an editor command that can perform some operation on the current editor instance
-		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (editor: Editor, view: MarkdownView) => {
-				editor.replaceSelection('Sample editor command');
-			}
-		});
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
+			id: 'save-active-note-as-txt-and-share',
+			name: 'Save active note as TXT and share',
 			checkCallback: (checking: boolean) => {
-				// Conditions to check
 				const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
+				if (!markdownView?.file) {
+					return false;
+				}
+
+				if (!checking) {
+					void this.exportAndShareActiveNote();
+				}
+
+				return true;
+			}
+		});
+	}
+
+	private async exportAndShareActiveNote(): Promise<void> {
+		const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const mdFile = markdownView?.file;
+		if (!mdFile) {
+			new Notice('No active markdown file.');
+			return;
+		}
+
+		const content = await this.app.vault.cachedRead(mdFile);
+		const txtPath = this.toTxtPath(mdFile.path);
+
+		await this.app.vault.adapter.write(txtPath, content);
+		new Notice(`Saved: ${txtPath}`);
+
+		await this.shareSavedTextFile(txtPath, content);
+	}
+
+	private toTxtPath(markdownPath: string): string {
+		const extensionIndex = markdownPath.lastIndexOf('.');
+		if (extensionIndex === -1) {
+			return normalizePath(`${markdownPath}.txt`);
+		}
+
+		return normalizePath(`${markdownPath.slice(0, extensionIndex)}.txt`);
+	}
+
+	private async shareSavedTextFile(txtPath: string, content: string): Promise<void> {
+		const fileName = txtPath.split('/').pop() ?? 'export.txt';
+		const nav = window.navigator as ShareCapableNavigator;
+
+		if (typeof nav.share === 'function') {
+			const file = new File([content], fileName, {type: 'text/plain'});
+			const fileShareData: ShareData = {
+				title: fileName,
+				files: [file]
+			};
+
+			if (!nav.canShare || nav.canShare(fileShareData)) {
+				try {
+					await nav.share(fileShareData);
+					new Notice('Share dialog opened.');
+					return;
+				} catch (error) {
+					if (error instanceof Error && error.name === 'AbortError') {
+						new Notice('Share canceled.');
+						return;
 					}
 
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
+					new Notice('Failed to share file using system share.');
 				}
-				return false;
 			}
-		});
+		}
 
-		// This adds a settings tab so the user can configure various aspects of the plugin
-		this.addSettingTab(new SampleSettingTab(this.app, this));
-
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
-		this.registerDomEvent(document, 'click', (evt: MouseEvent) => {
-			new Notice("Click");
-		});
-
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
-		this.registerInterval(window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000));
-
+		await this.copySharePathToClipboard(txtPath);
 	}
 
-	onunload() {
+	private async copySharePathToClipboard(txtPath: string): Promise<void> {
+		const nav = window.navigator;
+		if (!nav.clipboard?.writeText) {
+			new Notice(`Sharing API is not available. File saved at: ${txtPath}`);
+			return;
+		}
+
+		const sharePath = this.resolveSharePath(txtPath);
+		await nav.clipboard.writeText(sharePath);
+		new Notice('Sharing API is not available. File path copied to clipboard.');
 	}
 
-	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<MyPluginSettings>);
-	}
+	private resolveSharePath(txtPath: string): string {
+		const adapter = this.app.vault.adapter as {getFullPath?: (path: string) => string};
+		if (typeof adapter.getFullPath === 'function') {
+			return adapter.getFullPath(txtPath);
+		}
 
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
-}
-
-class SampleModal extends Modal {
-	constructor(app: App) {
-		super(app);
-	}
-
-	onOpen() {
-		let {contentEl} = this;
-		contentEl.setText('Woah!');
-	}
-
-	onClose() {
-		const {contentEl} = this;
-		contentEl.empty();
+		return txtPath;
 	}
 }
