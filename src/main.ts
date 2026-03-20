@@ -71,7 +71,6 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 		if (typeof nav.share === 'function') {
 			const file = new File([content], fileName, {type: 'text/plain'});
 			const fileShareData: ShareData = {
-				title: fileName,
 				files: [file]
 			};
 
