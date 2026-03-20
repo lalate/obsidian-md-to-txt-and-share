@@ -7,17 +7,17 @@ type ShareCapableNavigator = Navigator & {
 	canShare?: (data: ShareData) => boolean;
 };
 
-export default class MyPlugin extends Plugin {
+export default class MdToTxtAndSharePlugin extends Plugin {
 	async onload() {
 		addIcon(EXPORT_ICON_ID, EXPORT_ICON_SVG);
 
-		this.addRibbonIcon(EXPORT_ICON_ID, 'Save active note as TXT and share', () => {
+		this.addRibbonIcon(EXPORT_ICON_ID, 'Save active note as txt and share', () => {
 			void this.exportAndShareActiveNote();
 		});
 
 		this.addCommand({
 			id: 'save-active-note-as-txt-and-share',
-			name: 'Save active note as TXT and share',
+			name: 'Save active note as txt and share',
 			checkCallback: (checking: boolean) => {
 				const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
 				if (!markdownView?.file) {
@@ -37,7 +37,7 @@ export default class MyPlugin extends Plugin {
 		const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
 		const mdFile = markdownView?.file;
 		if (!mdFile) {
-			new Notice('No active markdown file.');
+			new Notice('No active file');
 			return;
 		}
 
@@ -78,14 +78,14 @@ export default class MyPlugin extends Plugin {
 			if (nav.canShare && nav.canShare(fileShareData)) {
 				try {
 					await nav.share(fileShareData);
-					new Notice('Share dialog opened.');
+					new Notice('Share dialog opened');
 					return;
 				} catch (error) {
 					if (error instanceof Error && error.name === 'AbortError') {
-						new Notice('Share canceled.');
+						new Notice('Share canceled');
 						return;
 					}
-					new Notice('Failed to share file using system share.');
+					new Notice('Failed to share file using system share');
 				}
 			} else {
 				const textShareData: ShareData = {
@@ -95,11 +95,11 @@ export default class MyPlugin extends Plugin {
 				if (nav.canShare && nav.canShare(textShareData)) {
 					try {
 						await nav.share(textShareData);
-						new Notice('Share dialog opened.');
+						new Notice('Share dialog opened');
 						return;
 					} catch (error) {
 						if (error instanceof Error && error.name === 'AbortError') {
-							new Notice('Share canceled.');
+							new Notice('Share canceled');
 							return;
 						}
 					}
@@ -119,7 +119,7 @@ export default class MyPlugin extends Plugin {
 
 		const sharePath = this.resolveSharePath(txtPath);
 		await nav.clipboard.writeText(sharePath);
-		new Notice('Sharing API is not available. File path copied to clipboard.');
+		new Notice('Sharing API is not available. File path copied to clipboard');
 	}
 
 	private resolveSharePath(txtPath: string): string {

@@ -1,7 +1,7 @@
-export interface MyPluginSettings {
+export interface MdToTxtAndShareSettings {
 	mySetting: string;
 }
 
-export const DEFAULT_SETTINGS: MyPluginSettings = {
+export const DEFAULT_SETTINGS: MdToTxtAndShareSettings = {
 	mySetting: 'default'
 };
