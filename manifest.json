@@ -1,11 +1,11 @@
 {
-	"id": "sample-plugin",
-	"name": "Sample Plugin",
+	"id": "obsidian-md-to-txt-and-share",
+	"name": "MD to TXT and Share",
 	"version": "1.0.0",
 	"minAppVersion": "0.15.0",
-	"description": "Demonstrates some of the capabilities of the Obsidian API.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"description": "Converts Markdown files to TXT and allows sharing.",
+	"author": "lalate",
+	"authorUrl": "https://github.com/lalate",
+	"fundingUrl": "https://github.com/sponsors/lalate",
 	"isDesktopOnly": false
 }

@@ -1,4 +1,4 @@
-import {MarkdownView, Notice, Plugin, addIcon, normalizePath} from 'obsidian';
+import {MarkdownView, Notice, Plugin, addIcon, normalizePath, TFile, FileSystemAdapter} from 'obsidian';
 
 const EXPORT_ICON_ID = 'export-md-as-txt';
 const EXPORT_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M22 18h40l16 16v48H22z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M62 18v16h16" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M34 66h32M50 34v28m0 0l-10-10m10 10l10-10" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -44,7 +44,12 @@ export default class MyPlugin extends Plugin {
 		const content = await this.app.vault.cachedRead(mdFile);
 		const txtPath = this.toTxtPath(mdFile.path);
 
-		await this.app.vault.adapter.write(txtPath, content);
+		const existingFile = this.app.vault.getAbstractFileByPath(txtPath);
+		if (existingFile instanceof TFile) {
+			await this.app.vault.modify(existingFile, content);
+		} else {
+			await this.app.vault.create(txtPath, content);
+		}
 		new Notice(`Saved: ${txtPath}`);
 
 		await this.shareSavedTextFile(txtPath, content);
@@ -70,7 +75,7 @@ export default class MyPlugin extends Plugin {
 				files: [file]
 			};
 
-			if (!nav.canShare || nav.canShare(fileShareData)) {
+			if (nav.canShare && nav.canShare(fileShareData)) {
 				try {
 					await nav.share(fileShareData);
 					new Notice('Share dialog opened.');
@@ -80,8 +85,24 @@ export default class MyPlugin extends Plugin {
 						new Notice('Share canceled.');
 						return;
 					}
-
 					new Notice('Failed to share file using system share.');
+				}
+			} else {
+				const textShareData: ShareData = {
+					title: fileName,
+					text: content
+				};
+				if (nav.canShare && nav.canShare(textShareData)) {
+					try {
+						await nav.share(textShareData);
+						new Notice('Share dialog opened.');
+						return;
+					} catch (error) {
+						if (error instanceof Error && error.name === 'AbortError') {
+							new Notice('Share canceled.');
+							return;
+						}
+					}
 				}
 			}
 		}
@@ -102,11 +123,10 @@ export default class MyPlugin extends Plugin {
 	}
 
 	private resolveSharePath(txtPath: string): string {
-		const adapter = this.app.vault.adapter as {getFullPath?: (path: string) => string};
-		if (typeof adapter.getFullPath === 'function') {
-			return adapter.getFullPath(txtPath);
+		const adapter = this.app.vault.adapter;
+		if (adapter instanceof FileSystemAdapter) {
+			return `${adapter.getBasePath()}/${txtPath}`;
 		}
-
 		return txtPath;
 	}
 }
