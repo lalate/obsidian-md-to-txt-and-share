@@ -6,6 +6,9 @@ const EXPORT_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/200
 const DIRECT_SHARE_ICON_ID = 'share-md-directly';
 const DIRECT_SHARE_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M50 20v40m0 0l-15-15m15 15l15-15" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 60v10a10 10 0 0 0 10 10h30a10 10 0 0 0 10-10v-10" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
+const TEXT_SHARE_ICON_ID = 'share-md-text';
+const TEXT_SHARE_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M20 30h60M20 50h60M20 70h40" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 70l10 10 10-10" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 type ShareCapableNavigator = Navigator & {
 	canShare?: (data: ShareData) => boolean;
 };
@@ -14,6 +17,7 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 	async onload() {
 		addIcon(EXPORT_ICON_ID, EXPORT_ICON_SVG);
 		addIcon(DIRECT_SHARE_ICON_ID, DIRECT_SHARE_ICON_SVG);
+		addIcon(TEXT_SHARE_ICON_ID, TEXT_SHARE_ICON_SVG);
 
 		this.addRibbonIcon(EXPORT_ICON_ID, 'Save active note as txt and share', () => {
 			void this.exportAndShareActiveNote();
@@ -21,6 +25,10 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 
 		this.addRibbonIcon(DIRECT_SHARE_ICON_ID, 'Share active note directly (without saving)', () => {
 			void this.shareActiveNoteDirectly();
+		});
+
+		this.addRibbonIcon(TEXT_SHARE_ICON_ID, 'Share active note as text', () => {
+			void this.shareActiveNoteAsText();
 		});
 
 		this.addCommand({
@@ -51,6 +59,23 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 
 				if (!checking) {
 					void this.shareActiveNoteDirectly();
+				}
+
+				return true;
+			}
+		});
+
+		this.addCommand({
+			id: 'share-active-note-as-text',
+			name: 'Share active note as text',
+			checkCallback: (checking: boolean) => {
+				const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (!markdownView?.file) {
+					return false;
+				}
+
+				if (!checking) {
+					void this.shareActiveNoteAsText();
 				}
 
 				return true;
@@ -101,6 +126,41 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 		const virtualFileName = `${mdFile.basename}_${formattedTime}.txt`;
 
 		await this.shareVirtualTextFile(virtualFileName, content);
+	}
+
+	private async shareActiveNoteAsText(): Promise<void> {
+		const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const mdFile = markdownView?.file;
+		if (!mdFile) {
+			new Notice('No active file');
+			return;
+		}
+
+		const content = await this.app.vault.cachedRead(mdFile);
+		const nav = window.navigator as ShareCapableNavigator;
+
+		if (typeof nav.share === 'function') {
+			const shareData: ShareData = {
+				title: mdFile.basename,
+				text: content
+			};
+
+			if (nav.canShare && nav.canShare(shareData)) {
+				try {
+					await nav.share(shareData);
+					new Notice('Share dialog opened');
+					return;
+				} catch (error) {
+					if (error instanceof Error && error.name === 'AbortError') {
+						new Notice('Share canceled');
+						return;
+					}
+					new Notice('Failed to share text using system share');
+				}
+			}
+		}
+
+		await this.copyContentToClipboard(content);
 	}
 
 	private toTxtPath(markdownPath: string): string {
@@ -204,12 +264,12 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 	private async copyContentToClipboard(content: string): Promise<void> {
 		const nav = window.navigator;
 		if (!nav.clipboard?.writeText) {
-			new Notice('Sharing API and clipboard API are not available');
+			new Notice('Sharing not available');
 			return;
 		}
 
 		await nav.clipboard.writeText(content);
-		new Notice('Sharing API not available, content copied to clipboard');
+		new Notice('Content copied to clipboard');
 	}
 
 	private async copySharePathToClipboard(txtPath: string): Promise<void> {
