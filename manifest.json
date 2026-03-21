@@ -1,7 +1,7 @@
 {
 	"id": "obsidian-md-to-txt-and-share",
 	"name": "MD to TXT and Share",
-	"version": "1.1.2",
+	"version": "1.2.0",
 	"minAppVersion": "0.15.0",
 	"description": "Converts Markdown files to TXT and allows sharing.",
 	"author": "lalate",
