@@ -114,15 +114,7 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 		}
 
 		const content = await this.app.vault.cachedRead(mdFile);
-		
-		const date = new Date(mdFile.stat.mtime);
-		const yyyy = date.getFullYear();
-		const MM = String(date.getMonth() + 1).padStart(2, '0');
-		const dd = String(date.getDate()).padStart(2, '0');
-		const hh = String(date.getHours()).padStart(2, '0');
-		const mm = String(date.getMinutes()).padStart(2, '0');
-		
-		const formattedTime = `${yyyy}${MM}${dd}${hh}${mm}`;
+		const formattedTime = this.getFormattedTime(mdFile.stat.mtime);
 		const virtualFileName = `${mdFile.basename}_${formattedTime}.txt`;
 
 		await this.shareVirtualTextFile(virtualFileName, content);
@@ -136,13 +128,17 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 			return;
 		}
 
-		const content = await this.app.vault.cachedRead(mdFile);
+		const originalContent = await this.app.vault.cachedRead(mdFile);
+		const formattedTime = this.getFormattedTime(mdFile.stat.mtime);
+		const header = `# ${mdFile.basename}_${formattedTime}\n\n`;
+		const contentWithHeader = header + originalContent;
+
 		const nav = window.navigator as ShareCapableNavigator;
 
 		if (typeof nav.share === 'function') {
 			const shareData: ShareData = {
 				title: mdFile.basename,
-				text: content
+				text: contentWithHeader
 			};
 
 			if (nav.canShare && nav.canShare(shareData)) {
@@ -160,7 +156,17 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 			}
 		}
 
-		await this.copyContentToClipboard(content);
+		await this.copyContentToClipboard(contentWithHeader);
+	}
+
+	private getFormattedTime(mtime: number): string {
+		const date = new Date(mtime);
+		const yyyy = date.getFullYear();
+		const MM = String(date.getMonth() + 1).padStart(2, '0');
+		const dd = String(date.getDate()).padStart(2, '0');
+		const hh = String(date.getHours()).padStart(2, '0');
+		const mm = String(date.getMinutes()).padStart(2, '0');
+		return `${yyyy}${MM}${dd}${hh}${mm}`;
 	}
 
 	private toTxtPath(markdownPath: string): string {
