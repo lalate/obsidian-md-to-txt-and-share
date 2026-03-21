@@ -1,45 +1,48 @@
 # Obsidian MD to TXT and Share
 
-This is a plugin for Obsidian (https://obsidian.md).
+This is a plugin for Obsidian (https://obsidian.md) designed for seamless integration with mobile devices and external services like NotebookLM.
 
-It allows you to seamlessly convert your active Markdown note into a `.txt` file and share it with other applications using the native Share API (perfect for mobile devices).
+It allows you to convert your active Markdown notes into `.txt` files and share them via the native Share API (perfect for iOS/Android).
 
 ## Features
 
-1. **Convert to TXT**: With a single click or command, the currently active `.md` file is read and a `.txt` version is created in the exact same folder within your Vault.
-2. **Native Share Sheet**: On mobile devices (iOS/Android), it uses the Web Share API (`navigator.share`) to open the native sharing menu. You can quickly send the text file to email, messaging apps, or other text editors.
-3. **Desktop Fallback**: If the Share API is not available or does not support file sharing (e.g., on Desktop Obsidian), the plugin safely falls back to copying the absolute file path of the saved `.txt` file to your clipboard.
-4. **Text Share Fallback**: If the operating system refuses to share the `File` object itself, the plugin attempts to share the plain text content instead.
+1.  **Save as `.txt` and Share**:
+    *   Converts the active `.md` file to a `.txt` file within your Vault and opens the native Share sheet.
+    *   You can specify a custom destination folder in the settings.
+2.  **Share Directly (Without Saving)**:
+    *   Creates a virtual `.txt` file in memory with the format `[filename]_[YYYYMMDDHHmm].txt` (based on the last modification time).
+    *   Shares this virtual file directly without cluttering your Vault.
+3.  **Share as Raw Text**:
+    *   Shares the note content as raw text.
+    *   Can automatically prepend a `# [filename]_[date]` header to ensure the source is identifiable (configurable in settings).
+4.  **Flexible Fallbacks**:
+    *   If the Share API is unavailable (e.g., on Desktop), it falls back to copying the file path or content to the clipboard.
+    *   Includes logic to handle iOS-specific sharing quirks (avoiding duplicate title files).
 
-## Usage
+## Usage with NotebookLM (iOS Tip)
 
-1. Open any Markdown (`.md`) file in your Vault.
-2. You can trigger the export by either:
-   - Clicking the "Save active note as txt and share" icon in the left ribbon.
-   - Opening the Command Palette (`Cmd/Ctrl + P`) and selecting **"Save active note as txt and share"**.
-3. A `.txt` file with the same name will be generated in the same directory.
-4. If on mobile, the Share Sheet will appear. If on desktop, the file path will be copied to your clipboard.
+On iOS, sharing Markdown files directly to the NotebookLM app can sometimes result in generic labels like "Text" or cryptic `file:///` paths as the source name.
+
+This plugin provides a smoother workflow:
+- **Virtual File Sharing**: By sharing a virtual `.txt` file with a timestamped name, NotebookLM (Web via Google Drive) can better recognize the source.
+- **Header Insertion**: Enabling the filename header ensures that even if NotebookLM labels the source generically, the very first line of the content clearly identifies which note it came from.
+
+## Settings
+
+- **.txt save location**: Specify a folder path (e.g., `Exports/txt`) where `.txt` files should be saved. Leave empty to save alongside the original `.md` file.
+- **Insert filename header**: Toggle whether to prepend `# [filename]_[YYYYMMDDHHmm]` to shared text.
 
 ## Installation
 
+### Using BRAT (Recommended)
+You can install this plugin using [Obsidian42 - BRAT](https://github.com/TfTHacker/obsidian42-brat):
+1.  Open the BRAT "Add Beta plugin" list.
+2.  Add the repository URL: `https://github.com/lalate/obsidian-md-to-txt-and-share`.
+
 ### Manual Installation
-1. Download the latest release (`main.js`, `manifest.json`, `styles.css` if any).
-2. Create a folder named `obsidian-md-to-txt-and-share` inside your Vault's `.obsidian/plugins/` directory.
-3. Place the downloaded files into that folder.
-4. Reload Obsidian and enable the plugin in Settings > Community Plugins.
-
-### Using BRAT
-You can install this plugin early using [Obsidian42 - BRAT](https://github.com/TfTHacker/obsidian42-brat).
-Simply add the repository URL `https://github.com/lalate/obsidian-md-to-txt-and-share` to the BRAT "Add Beta plugin" list.
-
-## Development
-
-Clone the repository and run the following commands:
-
-```bash
-npm i
-npm run dev
-```
+1.  Download the latest release (`main.js`, `manifest.json`).
+2.  Create a folder named `obsidian-md-to-txt-and-share` inside your Vault's `.obsidian/plugins/` directory.
+3.  Place the downloaded files into that folder and enable it in Obsidian settings.
 
 ## License
 0-BSD
