@@ -1,4 +1,6 @@
 import {MarkdownView, Notice, Plugin, addIcon, normalizePath, TFile, FileSystemAdapter} from 'obsidian';
+import {DEFAULT_SETTINGS, MdToTxtAndShareSettings} from './settings';
+import {MdToTxtAndShareSettingTab} from './settingTab';
 
 const EXPORT_ICON_ID = 'export-md-as-txt';
 const EXPORT_ICON_SVG = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M22 18h40l16 16v48H22z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M62 18v16h16" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M34 66h32M50 34v28m0 0l-10-10m10 10l10-10" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -14,7 +16,11 @@ type ShareCapableNavigator = Navigator & {
 };
 
 export default class MdToTxtAndSharePlugin extends Plugin {
+	settings: MdToTxtAndShareSettings = DEFAULT_SETTINGS;
+
 	async onload() {
+		await this.loadSettings();
+
 		addIcon(EXPORT_ICON_ID, EXPORT_ICON_SVG);
 		addIcon(DIRECT_SHARE_ICON_ID, DIRECT_SHARE_ICON_SVG);
 		addIcon(TEXT_SHARE_ICON_ID, TEXT_SHARE_ICON_SVG);
@@ -81,6 +87,16 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 				return true;
 			}
 		});
+
+		this.addSettingTab(new MdToTxtAndShareSettingTab(this.app, this));
+	}
+
+	async loadSettings(): Promise<void> {
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData()) as MdToTxtAndShareSettings;
+	}
+
+	async saveSettings(): Promise<void> {
+		await this.saveData(this.settings);
 	}
 
 	private async exportAndShareActiveNote(): Promise<void> {
@@ -92,7 +108,15 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 		}
 
 		const content = await this.app.vault.cachedRead(mdFile);
-		const txtPath = this.toTxtPath(mdFile.path);
+		const txtPath = this.toTxtPath(mdFile.path, mdFile.basename);
+
+		const saveFolder = this.settings.txtSaveLocation.trim();
+		if (saveFolder !== '') {
+			const folderExists = this.app.vault.getAbstractFileByPath(saveFolder);
+			if (!folderExists) {
+				await this.app.vault.createFolder(saveFolder);
+			}
+		}
 
 		const existingFile = this.app.vault.getAbstractFileByPath(txtPath);
 		if (existingFile instanceof TFile) {
@@ -130,15 +154,20 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 
 		const originalContent = await this.app.vault.cachedRead(mdFile);
 		const formattedTime = this.getFormattedTime(mdFile.stat.mtime);
-		const header = `# ${mdFile.basename}_${formattedTime}\n\n`;
-		const contentWithHeader = header + originalContent;
+		let contentToShare: string;
+		if (this.settings.insertFilenameHeader) {
+			const header = `# ${mdFile.basename}_${formattedTime}\n\n`;
+			contentToShare = header + originalContent;
+		} else {
+			contentToShare = originalContent;
+		}
 
 		const nav = window.navigator as ShareCapableNavigator;
 
 		if (typeof nav.share === 'function') {
 			const shareData: ShareData = {
 				title: mdFile.basename,
-				text: contentWithHeader
+				text: contentToShare
 			};
 
 			if (nav.canShare && nav.canShare(shareData)) {
@@ -156,7 +185,7 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 			}
 		}
 
-		await this.copyContentToClipboard(contentWithHeader);
+		await this.copyContentToClipboard(contentToShare);
 	}
 
 	private getFormattedTime(mtime: number): string {
@@ -169,7 +198,12 @@ export default class MdToTxtAndSharePlugin extends Plugin {
 		return `${yyyy}${MM}${dd}${hh}${mm}`;
 	}
 
-	private toTxtPath(markdownPath: string): string {
+	private toTxtPath(markdownPath: string, basename: string): string {
+		const saveFolder = this.settings.txtSaveLocation.trim();
+		if (saveFolder !== '') {
+			return normalizePath(`${saveFolder}/${basename}.txt`);
+		}
+
 		const extensionIndex = markdownPath.lastIndexOf('.');
 		if (extensionIndex === -1) {
 			return normalizePath(`${markdownPath}.txt`);

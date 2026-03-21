@@ -1,7 +1,9 @@
 export interface MdToTxtAndShareSettings {
-	mySetting: string;
+	txtSaveLocation: string;
+	insertFilenameHeader: boolean;
 }
 
 export const DEFAULT_SETTINGS: MdToTxtAndShareSettings = {
-	mySetting: 'default'
+	txtSaveLocation: '',
+	insertFilenameHeader: true
 };
